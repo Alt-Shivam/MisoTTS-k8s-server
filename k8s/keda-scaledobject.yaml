@@ -1,0 +1,26 @@
+# Autoscale on queue depth (the right GPU signal), not CPU.
+# Requires KEDA installed and a Prometheus that scrapes the /metrics endpoint.
+# 5-25 concurrent target -> 1..8 replicas, ~3 in-flight per replica before scaling out.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: misotts
+  namespace: misotts
+spec:
+  scaleTargetRef:
+    name: misotts
+  minReplicaCount: 1
+  maxReplicaCount: 8
+  cooldownPeriod: 300        # pods warm up slowly; avoid thrashing
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-operated.monitoring.svc:9090
+        metricName: tts_queue_depth
+        query: sum(tts_queue_depth{app="misotts"})
+        threshold: "3"

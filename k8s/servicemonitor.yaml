@@ -1,0 +1,17 @@
+# Prometheus Operator scrape config for the app metrics (RTF, queue depth, TTFB).
+# Pair with DCGM exporter on the nodes for GPU-level utilization/memory/temp.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: misotts
+  namespace: misotts
+  labels:
+    app: misotts
+spec:
+  selector:
+    matchLabels:
+      app: misotts
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

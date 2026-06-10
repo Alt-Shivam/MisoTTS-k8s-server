@@ -1,0 +1,29 @@
+# Local single-GPU run. Requires the NVIDIA Container Toolkit.
+services:
+  misotts:
+    build:
+      context: .
+    image: misotts-k8s-server:dev
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - model-cache:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    # First start downloads ~30-40GB and compiles the model; give it room.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/readyz').status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 60
+      start_period: 600s
+
+volumes:
+  model-cache:

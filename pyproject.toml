@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "misotts-k8s-server"
+version = "0.1.0"
+description = "OpenAI-compatible, streaming, voice-cloning serving layer for MisoLabs/MisoTTS"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.34.0",
+    "python-multipart==0.0.20",
+    "prometheus-client==0.21.1",
+]
+
+[tool.setuptools]
+packages = ["app"]

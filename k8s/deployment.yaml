@@ -1,0 +1,123 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: misotts
+  namespace: misotts
+  labels:
+    app: misotts
+spec:
+  replicas: 1            # KEDA owns this; see keda-scaledobject.yaml
+  selector:
+    matchLabels:
+      app: misotts
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1         # needs one spare H200 to roll without downtime
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: misotts
+    spec:
+      terminationGracePeriodSeconds: 120   # let in-flight streams drain
+      # Schedule onto H200 nodes. Adjust label to match your GPU node pool.
+      nodeSelector:
+        nvidia.com/gpu.product: NVIDIA-H200
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      volumes:
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: misotts-model-cache
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+      # Download all weights once into the shared cache before the model starts.
+      initContainers:
+        - name: prepull-weights
+          image: ghcr.io/alt-shivam/misotts-k8s-server:0.1.0
+          command: ["python", "scripts/prepull_weights.py"]
+          env:
+            - name: HF_HOME
+              value: /models
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: misotts-secrets
+                  key: HF_TOKEN
+          volumeMounts:
+            - name: model-cache
+              mountPath: /models
+      containers:
+        - name: misotts
+          image: ghcr.io/alt-shivam/misotts-k8s-server:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: HF_HOME
+              value: /models
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: misotts-secrets
+                  key: HF_TOKEN
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: misotts-secrets
+                  key: API_KEY
+            - name: MAX_CONCURRENCY
+              value: "1"
+            - name: QUEUE_LIMIT
+              value: "32"
+            - name: STREAM_CHUNK_FRAMES
+              value: "12"
+            - name: STREAM_WATERMARK
+              value: "true"
+          resources:
+            requests:
+              cpu: "4"
+              memory: 24Gi
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "8"
+              memory: 48Gi
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: model-cache
+              mountPath: /models
+            - name: dshm
+              mountPath: /dev/shm
+          # Gate traffic on warmup: /readyz flips true only after compile + warmup.
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 15
+            failureThreshold: 80      # up to ~20 min for compile (download is in init)
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                # Stop receiving new traffic, then let active streams finish.
+                command: ["sleep", "15"]

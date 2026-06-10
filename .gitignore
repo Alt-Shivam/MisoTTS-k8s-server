@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.env
+*.wav
+*.mp3
+out.*
+.mypy_cache/
+.pytest_cache/
+models/

@@ -1,0 +1,15 @@
+# Shared HF download cache (~40GB). ReadWriteMany so every replica reuses one
+# download. Requires an RWX-capable StorageClass (NFS / CephFS / Filestore).
+# No RWX available? Switch to a StatefulSet with a per-replica RWO
+# volumeClaimTemplate instead (each replica downloads once on first start).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: misotts-model-cache
+  namespace: misotts
+spec:
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests:
+      storage: 80Gi
+  # storageClassName: nfs-client   # set to your RWX class

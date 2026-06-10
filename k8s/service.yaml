@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: misotts
+  namespace: misotts
+  labels:
+    app: misotts
+spec:
+  selector:
+    app: misotts
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

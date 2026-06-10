@@ -1,0 +1,6 @@
+# Server layer only. Model deps (torch, moshi, torchtune, ...) come from the
+# misotts package installed in the Dockerfile and from the CUDA base image.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+prometheus-client==0.21.1
